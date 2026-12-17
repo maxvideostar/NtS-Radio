@@ -5,12 +5,15 @@
 .st-card .meta{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;margin-top:10px}
 .st-card .meta div:nth-child(odd){color:var(--text-muted)}
 .levels{display:grid;grid-template-columns:70px 1fr 70px;gap:6px 10px;align-items:center;font-size:12px;color:var(--text-muted);margin-top:12px}
+.vu-h{width:100%;height:26px;display:block}
 .out-row{display:grid;grid-template-columns:1.2fr 1fr 1fr auto auto;align-items:center;gap:8px;margin-bottom:8px}
 .drop{border:2px dashed var(--border);border-radius:10px;padding:18px;text-align:center;color:var(--text-muted);cursor:pointer}
 .drop.over{border-color:var(--accent);color:var(--text-primary)}
 .prog{height:4px;background:var(--surface-3);border-radius:2px;overflow:hidden;margin-top:8px}.prog div{height:100%;background:var(--accent);width:0}
 .studio-box td{padding:6px 8px}
-.deck{display:grid;grid-template-columns:150px 1fr 1.5fr 1fr;gap:6px;margin-bottom:14px;align-items:start}
+.deck{display:grid;grid-template-columns:150px 1fr 1.5fr 1fr 84px;gap:6px;margin-bottom:14px;align-items:start}
+.dk-vu{grid-row:span 1;background:#15171b;border:1px solid var(--border);border-radius:6px;height:84px;position:relative}
+.dk-vu canvas{position:absolute;inset:0;width:100%;height:100%}
 .dk-clock{background:#fff;color:#111;border-radius:6px;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
 .dk-clock #dk-time{font-size:22px;font-weight:700} .dk-clock #dk-hour{font-size:18px;font-weight:700;color:#0d8a80}
 .dk-col{min-width:0}
@@ -21,7 +24,7 @@
 .dk-cur .dk-t{color:#333;text-shadow:0 0 4px rgba(255,255,255,.8)}
 #dk-wave{position:absolute;inset:0;width:100%;height:100%;z-index:1}
 .dk-times{display:flex;justify-content:space-between;font-size:13px;margin-top:3px;font-variant-numeric:tabular-nums;gap:6px}
-@media(max-width:900px){.deck{grid-template-columns:1fr 1fr}.dk-clock{grid-column:1/-1}}
+@media(max-width:900px){.deck{grid-template-columns:1fr 1fr}.dk-clock{grid-column:1/-1}.dk-vu{grid-column:1/-1;height:60px}}
 .sub-box{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px}
 .sched-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .sched-row .days label{display:inline-flex;gap:3px;align-items:center;margin-right:6px;font-size:12px;color:var(--text-secondary)}
@@ -71,6 +74,7 @@
       <div class="dk-col"><div class="dk-box dk-cur" id="dk-curbox"><canvas id="dk-wave"></canvas><div class="dk-t" id="dk-cur">—</div></div>
         <div class="dk-times"><b id="dk-el"></b><span id="dk-src" class="muted"></span><b id="dk-rem"></b></div></div>
       <div class="dk-col"><div class="dk-box dk-next"><div class="dk-t" id="dk-next">—</div></div><div class="dk-times"><span class="muted">urmează</span><b id="dk-nextdur"></b></div></div>
+      <div class="dk-vu" title="Nivelul de ieșire al postului (stânga / dreapta), în dBFS"><canvas id="dk-vu" data-vu="0"></canvas></div>
     </div>
     <div class="grid g2" style="align-items:start">
       <div class="grid">
@@ -228,7 +232,7 @@ async function loadDash() {
       </div>
       <div class="levels">
         <span>Studio</span><div class="meter"><div style="width:${L ? dbToPct(L.peak_db) : 0}%"></div></div><span class="mono">${L ? L.peak_db + " dB" : "—"}</span>
-        <span>Ieșire</span><div class="meter"><div style="width:${dbToPct(st.out_peak_db)}%"></div></div><span class="mono">${st.out_peak_db} dB</span>
+        <span>Ieșire</span><canvas class="vu-h" data-vu="${st.id}" style="grid-column:2 / -1" title="nivelul de ieșire stânga / dreapta (dBFS)"></canvas>
       </div>
       <div class="meta">
         <div>Studio</div><div>${L ? `<span class="badge ok">conectat</span> ${esc(L.ip)} · ${esc(L.agent)} · ${esc(L.proto)}${L.bitrate ? " · " + esc(L.bitrate) + " kbps" : ""} · de ${fmtDur(Date.now() / 1000 - L.since)}${L.silent ? ' · <b style="color:var(--warning)">⚠ liniște</b>' : ""}${bufInfo(L)}` : '<span class="badge off">neconectat</span>'}</div>
@@ -246,6 +250,7 @@ async function loadDash() {
         <a class="btn sm" href="/manager#${st.id}" target="_blank">Statistici ↗</a>
       </div></div>`;
   }).join("") + d.stopped.map(s => `<div class="card"><div class="card-head"><h2>${esc(s.name)}</h2><span class="badge off">dezactivat</span></div><p class="muted">Postul este oprit. Îl activezi din tab-ul Posturi.</p></div>`).join("");
+  vuStart();
 }
 function bufInfo(L, bare) {
   if (L.buffer_ms === undefined) return "";
@@ -606,6 +611,8 @@ function deckUpdate(d) {
     DECK.file = null; DECK.peaks = null;
   }
   if (!DECK.timer) DECK.timer = setInterval(deckTick, 100);
+  $("#dk-vu").dataset.vu = adjId();
+  vuStart();
 }
 function deckTick() {
   if (cur !== "autodj") { clearInterval(DECK.timer); DECK.timer = null; return; }
@@ -631,6 +638,83 @@ function deckTick() {
   g.fillStyle = "#1a5"; g.fillRect(px - 1, 0, 2, H);
   $("#dk-el").textContent = mmss(el);
   $("#dk-rem").textContent = "– " + mmss(DECK.dur - el);
+}
+
+/* ---- vumetre stereo de ieșire (L / R) – aceleași pe Dashboard și în AutoDJ ---- */
+const VU = {st: {}, poll: null, raf: 0, last: 0};
+const vuState = sid => VU.st[sid] || (VU.st[sid] = {seq: 0, q: [], l: -60, r: -60, pl: -60, pr: -60, plT: 0, prT: 0, acc: 0});
+function vuStart() {
+  if (!VU.poll) { VU.poll = setInterval(vuPoll, 400); vuPoll(); }
+  if (!VU.raf) { VU.last = performance.now(); VU.raf = requestAnimationFrame(vuFrame); }
+}
+function vuStop() { clearInterval(VU.poll); VU.poll = null; cancelAnimationFrame(VU.raf); VU.raf = 0; }
+const vuCanvases = () => $$("canvas[data-vu]");
+async function vuPoll() {
+  const cs = vuCanvases();
+  if (!cs.length || document.hidden) { if (!cs.length) vuStop(); return; }
+  const ids = [...new Set(cs.map(c => +c.dataset.vu))];
+  try {
+    const d = await api("GET", `/api/admin/levels?ids=${ids.join(",")}&since=${ids.map(i => i + ":" + vuState(i).seq).join(",")}`);
+    for (const [sid, v] of Object.entries(d)) {
+      const S = vuState(sid);
+      if (v.seq < S.seq) S.q = [];                         // postul a repornit
+      S.seq = v.seq;
+      for (let i = 0; i < v.l.length; i++) S.q.push([v.l[i], v.r[i]]);
+      if (S.q.length > 60) S.q.splice(0, S.q.length - 30);
+    }
+  } catch (e) {}
+}
+function vuFrame(now) {
+  const cs = vuCanvases();
+  if (!cs.length) { vuStop(); return; }
+  VU.raf = requestAnimationFrame(vuFrame);
+  const dt = Math.min(0.1, (now - VU.last) / 1000); VU.last = now;
+  for (const [sid, S] of Object.entries(VU.st)) {
+    S.acc += dt;
+    let tl = -60, tr = -60, got = false;
+    while (S.acc >= 0.02 && S.q.length) { const [a, b] = S.q.shift(); tl = Math.max(tl, a); tr = Math.max(tr, b); S.acc -= 0.02; got = true; }
+    if (!S.q.length) S.acc = Math.min(S.acc, 0.02);
+    const fall = 26 * dt;                                  // 26 dB/s, ca un PPM
+    S.l = got && tl > S.l ? tl : Math.max(-60, S.l - fall);
+    S.r = got && tr > S.r ? tr : Math.max(-60, S.r - fall);
+    for (const [k, kt, v] of [["pl", "plT", S.l], ["pr", "prT", S.r]]) {
+      if (v >= S[k]) { S[k] = v; S[kt] = now; } else if (now - S[kt] > 1500) S[k] = Math.max(-60, S[k] - 20 * dt);
+    }
+  }
+  cs.forEach(c => vuDraw(c, vuState(+c.dataset.vu)));
+}
+function vuDraw(cv, S) {
+  const W = cv.clientWidth, H = cv.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (!W) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const MIN = -48, col = db => db > -3 ? "#ff4d4d" : db > -12 ? "#f5c542" : "#3ecf5e";
+  const bars = [["L", S.l, S.pl], ["R", S.r, S.pr]];
+  g.font = "10px system-ui"; g.textBaseline = "middle"; g.fillStyle = "#8a8d95";
+  if (H > W) {                                             // vertical (lângă deck)
+    const top = 6, bot = H - 14, span = bot - top, bw = 14, gap = 5, x0 = W - 2 * bw - gap - 6;
+    const y = db => bot - span * (Math.max(MIN, Math.min(0, db)) - MIN) / -MIN;
+    g.font = "9px system-ui"; g.textAlign = "right";
+    for (const t of [0, -6, -12, -24, -36, -48]) { g.fillText(t, x0 - 5, y(t)); g.fillRect(x0 - 3, Math.round(y(t)), 2, 1); }
+    bars.forEach(([lab, v, pk], i) => {
+      const x = x0 + i * (bw + gap);
+      g.fillStyle = "#23262c"; g.fillRect(x, top, bw, span);
+      for (let yy = bot; yy > y(v); yy -= 3) { g.fillStyle = col(MIN + (bot - yy) / span * -MIN); g.fillRect(x, yy - 2, bw, 2); }
+      if (pk > MIN + 1) { g.fillStyle = pk > -3 ? "#ff4d4d" : "#e8eaee"; g.fillRect(x, Math.round(y(pk)) - 1, bw, 2); }
+      g.fillStyle = "#8a8d95"; g.textAlign = "center"; g.fillText(lab, x + bw / 2, H - 6);
+    });
+  } else {                                                 // orizontal (carduri Dashboard)
+    const gap = 4, bh = Math.max(5, (H - gap) / 2), x0 = 12, x1 = W - 40, len = x1 - x0;
+    const xp = db => x0 + len * (Math.max(MIN, Math.min(0, db)) - MIN) / -MIN;
+    bars.forEach(([lab, v, pk], i) => {
+      const yy = i * (bh + gap);
+      g.fillStyle = "#8a8d95"; g.textAlign = "left"; g.fillText(lab, 0, yy + bh / 2);
+      g.fillStyle = "#23262c"; g.fillRect(x0, yy, len, bh);
+      for (let xx = x0; xx < xp(v); xx += 3) { g.fillStyle = col(MIN + (xx - x0) / len * -MIN); g.fillRect(xx, yy, 2, bh); }
+      if (pk > MIN + 1) { g.fillStyle = pk > -3 ? "#ff4d4d" : "#e8eaee"; g.fillRect(Math.round(xp(pk)) - 1, yy, 2, bh); }
+      g.fillStyle = "#c9ccd2"; g.textAlign = "right"; g.fillText(v > -59 ? v.toFixed(0) + " dB" : "—", W, yy + bh / 2);
+    });
+  }
 }
 
 function makeSortable(container, onDone) {

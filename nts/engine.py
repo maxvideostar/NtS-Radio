@@ -1257,6 +1257,9 @@ class Station:
         self.task = None
         self.running = False
         self.out_peak = 0
+        self.vu = collections.deque(maxlen=150)     # (l, r) la fiecare 20 ms – doar cât timp panoul cere nivelurile
+        self.vu_seq = 0
+        self.vu_wanted = 0.0
         self.live_started = None
         self.peak_today = (time.strftime("%Y-%m-%d"), 0)
         self.alert_task = None
@@ -1279,6 +1282,26 @@ class Station:
             return proc_normalize(json.loads(self.radio.db.get_setting(f"proc:{self.id}", "") or "{}"))
         except Exception:
             return proc_normalize({})
+
+    def vu_add(self, data):
+        """vârf stânga / dreapta pe blocuri de 20 ms (eșantionat 1/4, feliere în C)"""
+        x = array("h")
+        x.frombytes(data[:len(data) // 4 * 4])
+        L, R = x[0::2], x[1::2]
+        step = SR // 50
+        for i in range(0, len(L), step):
+            a, b = L[i:i + step:4], R[i:i + step:4]
+            if not a:
+                break
+            self.vu.append((max(max(a), -min(a)), max(max(b), -min(b))))
+            self.vu_seq += 1
+
+    def vu_read(self, since):
+        self.vu_wanted = time.time()
+        n = min(len(self.vu), max(0, self.vu_seq - since), 100)
+        items = list(self.vu)[-n:] if n else []
+        db = lambda v: round(peak_db(v), 1)
+        return {"seq": self.vu_seq, "step": 0.02, "l": [db(a) for a, _ in items], "r": [db(b) for _, b in items]}
 
     async def set_proc(self, d):
         """aplică procesarea nouă: encoderele repornesc pe rând, ascultătorii rămân conectați"""
@@ -1541,6 +1564,8 @@ class Station:
                 if fade > 0:
                     fade -= 1
                 self.out_peak = max(int(self.out_peak * 0.8), peak(data))
+                if time.time() - self.vu_wanted < 10:          # vumetrul din panou e deschis
+                    self.vu_add(data)
                 # passthrough: cadrele originale ale sursei, eliberate în ritmul PCM-ului consumat
                 raw = {}
                 for nm, inp in (("live", live), ("relay", relay)):

@@ -1074,6 +1074,21 @@ class Radio:
 
     async def api_admin(self, req, seg):
         m, w = req.method, req.writer
+        if seg == ["levels"]:
+            # vumetre pentru mai multe posturi într-o singură cerere: ?since=1:123,2:456
+            since = {}
+            for part in (req.query.get("since") or "").split(","):
+                if ":" in part:
+                    a, b = part.split(":", 1)
+                    if a.isdigit() and b.isdigit():
+                        since[int(a)] = int(b)
+            ids = [int(x) for x in (req.query.get("ids") or "").split(",") if x.isdigit()]
+            out = {}
+            for sid in ids or list(self.stations):
+                st_ = self.stations.get(sid)
+                if st_:
+                    out[sid] = st_.vu_read(since.get(sid, 0))
+            return await send_json(w, out)
         if seg == ["overview"]:
             return await send_json(w, {"stations": [st.status() for st in self.stations.values()],
                                        "stopped": [s for s in self.db.stations() if s["id"] not in self.stations],
@@ -1148,6 +1163,10 @@ class Radio:
                 if cfg["enabled"]:
                     await self.start_station(cfg)
                 return await send_json(w, {"ok": True})
+            if rest == ["levels"] and m == "GET":
+                if not st:
+                    return await send_json(w, {"seq": 0, "step": 0.02, "l": [], "r": []})
+                return await send_json(w, st.vu_read(int(req.query.get("since") or 0)))
             if rest == ["processing"]:
                 if m == "PUT":
                     pr = proc_normalize(await req.json())
