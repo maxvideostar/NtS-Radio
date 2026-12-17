@@ -5,7 +5,12 @@
 .st-card .meta{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;margin-top:10px}
 .st-card .meta div:nth-child(odd){color:var(--text-muted)}
 .levels{display:grid;grid-template-columns:70px 1fr 70px;gap:6px 10px;align-items:center;font-size:12px;color:var(--text-muted);margin-top:12px}
-.vu-h{width:100%;height:26px;display:block}
+.st-flex{display:flex;gap:14px;align-items:stretch}
+.st-main{flex:1;min-width:0}
+.st-vu{width:86px;flex:none;display:flex;flex-direction:column;background:#15171b;border:1px solid var(--border);border-radius:10px;padding:8px 4px 6px;min-height:260px}
+.st-vu-lab{font-size:11px;color:var(--text-muted);text-align:center;margin-bottom:4px;letter-spacing:.04em;text-transform:uppercase}
+.st-vu canvas{flex:1;width:100%;min-height:0;display:block}
+@media(max-width:600px){.st-vu{width:70px}}
 .out-row{display:grid;grid-template-columns:1.2fr 1fr 1fr auto auto;align-items:center;gap:8px;margin-bottom:8px}
 .drop{border:2px dashed var(--border);border-radius:10px;padding:18px;text-align:center;color:var(--text-muted);cursor:pointer}
 .drop.over{border-color:var(--accent);color:var(--text-primary)}
@@ -223,7 +228,7 @@ async function loadDash() {
   const box = $("#dash-st");
   box.innerHTML = d.stations.map(st => {
     const L = st.live, A = st.autodj;
-    return `<div class="card st-card">
+    return `<div class="card st-card st-flex"><div class="st-main">
       <div class="card-head"><h2>${esc(st.name)}</h2>${modeBadge(st.mode)}</div>
       <div class="muted small">Acum se aude</div><div class="nowplaying">${esc(st.title)}</div>
       <div class="row" style="gap:18px;margin-top:8px">
@@ -232,7 +237,6 @@ async function loadDash() {
       </div>
       <div class="levels">
         <span>Studio</span><div class="meter"><div style="width:${L ? dbToPct(L.peak_db) : 0}%"></div></div><span class="mono">${L ? L.peak_db + " dB" : "—"}</span>
-        <span>Ieșire</span><canvas class="vu-h" data-vu="${st.id}" style="grid-column:2 / -1" title="nivelul de ieșire stânga / dreapta (dBFS)"></canvas>
       </div>
       <div class="meta">
         <div>Studio</div><div>${L ? `<span class="badge ok">conectat</span> ${esc(L.ip)} · ${esc(L.agent)} · ${esc(L.proto)}${L.bitrate ? " · " + esc(L.bitrate) + " kbps" : ""} · de ${fmtDur(Date.now() / 1000 - L.since)}${L.silent ? ' · <b style="color:var(--warning)">⚠ liniște</b>' : ""}${bufInfo(L)}` : '<span class="badge off">neconectat</span>'}</div>
@@ -248,7 +252,8 @@ async function loadDash() {
         <button class="btn sm" onclick="studioInfo(${st.id})">Date conectare studio</button>
         <a class="btn sm" href="/s/${esc(st.slug)}" target="_blank">Player public ↗</a>
         <a class="btn sm" href="/manager#${st.id}" target="_blank">Statistici ↗</a>
-      </div></div>`;
+      </div></div>
+      <div class="st-vu" title="Nivelul de ieșire stânga / dreapta (dBFS)"><div class="st-vu-lab">Ieșire</div><canvas data-vu="${st.id}"></canvas></div></div>`;
   }).join("") + d.stopped.map(s => `<div class="card"><div class="card-head"><h2>${esc(s.name)}</h2><span class="badge off">dezactivat</span></div><p class="muted">Postul este oprit. Îl activezi din tab-ul Posturi.</p></div>`).join("");
   vuStart();
 }
@@ -692,10 +697,17 @@ function vuDraw(cv, S) {
   const bars = [["L", S.l, S.pl], ["R", S.r, S.pr]];
   g.font = "10px system-ui"; g.textBaseline = "middle"; g.fillStyle = "#8a8d95";
   if (H > W) {                                             // vertical (lângă deck)
-    const top = 6, bot = H - 14, span = bot - top, bw = 14, gap = 5, x0 = W - 2 * bw - gap - 6;
+    const tall = H > 150, bw = tall ? 17 : 14, gap = 5, x0 = W - 2 * bw - gap - 6;
+    const top = tall ? 20 : 6, bot = H - 14, span = bot - top;
     const y = db => bot - span * (Math.max(MIN, Math.min(0, db)) - MIN) / -MIN;
     g.font = "9px system-ui"; g.textAlign = "right";
-    for (const t of [0, -6, -12, -24, -36, -48]) { g.fillText(t, x0 - 5, y(t)); g.fillRect(x0 - 3, Math.round(y(t)), 2, 1); }
+    for (const t of tall ? [0, -3, -6, -9, -12, -18, -24, -30, -36, -42, -48] : [0, -6, -12, -24, -36, -48]) {
+      g.fillStyle = "#8a8d95"; g.fillText(t, x0 - 5, y(t)); g.fillRect(x0 - 3, Math.round(y(t)), 2, 1);
+    }
+    if (tall) {                                            // valoarea vârfului deasupra fiecărei bare
+      g.textAlign = "center"; g.font = "bold 10px system-ui";
+      [S.pl, S.pr].forEach((pk, i) => { g.fillStyle = pk > -3 ? "#ff6b6b" : "#c9ccd2"; g.fillText(pk > -59 ? Math.round(pk) : "—", x0 + i * (bw + gap) + bw / 2, 8); });
+    }
     bars.forEach(([lab, v, pk], i) => {
       const x = x0 + i * (bw + gap);
       g.fillStyle = "#23262c"; g.fillRect(x, top, bw, span);
