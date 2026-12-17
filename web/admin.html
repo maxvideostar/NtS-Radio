@@ -5,20 +5,17 @@
 .st-card .meta{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:13px;margin-top:10px}
 .st-card .meta div:nth-child(odd){color:var(--text-muted)}
 .levels{display:grid;grid-template-columns:70px 1fr 70px;gap:6px 10px;align-items:center;font-size:12px;color:var(--text-muted);margin-top:12px}
-.st-flex{display:flex;gap:14px;align-items:stretch}
-.st-main{flex:1;min-width:0}
-.st-vu{width:86px;flex:none;display:flex;flex-direction:column;background:#15171b;border:1px solid var(--border);border-radius:10px;padding:8px 4px 6px;min-height:260px}
-.st-vu-lab{font-size:11px;color:var(--text-muted);text-align:center;margin-bottom:4px;letter-spacing:.04em;text-transform:uppercase}
-.st-vu canvas{flex:1;width:100%;min-height:0;display:block}
-@media(max-width:600px){.st-vu{width:70px}}
+.adj-wrap{display:flex;gap:14px;align-items:flex-start}
+.adj-vu{width:92px;flex:none;position:sticky;top:12px;height:calc(100vh - 40px);max-height:640px;min-height:320px;display:flex;flex-direction:column;background:#15171b;border:1px solid var(--border);border-radius:10px;padding:8px 4px 6px}
+.adj-vu canvas{flex:1;width:100%;min-height:0;display:block}
+.st-vu-lab{font-size:11px;color:var(--text-muted);text-align:center;margin-bottom:4px;letter-spacing:.04em;text-transform:uppercase;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:900px){.adj-wrap{flex-direction:column-reverse}.adj-vu{position:static;width:100%;height:110px;min-height:0}}
 .out-row{display:grid;grid-template-columns:1.2fr 1fr 1fr auto auto;align-items:center;gap:8px;margin-bottom:8px}
 .drop{border:2px dashed var(--border);border-radius:10px;padding:18px;text-align:center;color:var(--text-muted);cursor:pointer}
 .drop.over{border-color:var(--accent);color:var(--text-primary)}
 .prog{height:4px;background:var(--surface-3);border-radius:2px;overflow:hidden;margin-top:8px}.prog div{height:100%;background:var(--accent);width:0}
 .studio-box td{padding:6px 8px}
-.deck{display:grid;grid-template-columns:150px 1fr 1.5fr 1fr 84px;gap:6px;margin-bottom:14px;align-items:start}
-.dk-vu{grid-row:span 1;background:#15171b;border:1px solid var(--border);border-radius:6px;height:84px;position:relative}
-.dk-vu canvas{position:absolute;inset:0;width:100%;height:100%}
+.deck{display:grid;grid-template-columns:150px 1fr 1.5fr 1fr;gap:6px;margin-bottom:14px;align-items:start}
 .dk-clock{background:#fff;color:#111;border-radius:6px;height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-variant-numeric:tabular-nums}
 .dk-clock #dk-time{font-size:22px;font-weight:700} .dk-clock #dk-hour{font-size:18px;font-weight:700;color:#0d8a80}
 .dk-col{min-width:0}
@@ -29,7 +26,7 @@
 .dk-cur .dk-t{color:#333;text-shadow:0 0 4px rgba(255,255,255,.8)}
 #dk-wave{position:absolute;inset:0;width:100%;height:100%;z-index:1}
 .dk-times{display:flex;justify-content:space-between;font-size:13px;margin-top:3px;font-variant-numeric:tabular-nums;gap:6px}
-@media(max-width:900px){.deck{grid-template-columns:1fr 1fr}.dk-clock{grid-column:1/-1}.dk-vu{grid-column:1/-1;height:60px}}
+@media(max-width:900px){.deck{grid-template-columns:1fr 1fr}.dk-clock{grid-column:1/-1}}
 .sub-box{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:10px}
 .sched-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px}
 .sched-row .days label{display:inline-flex;gap:3px;align-items:center;margin-right:6px;font-size:12px;color:var(--text-secondary)}
@@ -79,9 +76,9 @@
       <div class="dk-col"><div class="dk-box dk-cur" id="dk-curbox"><canvas id="dk-wave"></canvas><div class="dk-t" id="dk-cur">—</div></div>
         <div class="dk-times"><b id="dk-el"></b><span id="dk-src" class="muted"></span><b id="dk-rem"></b></div></div>
       <div class="dk-col"><div class="dk-box dk-next"><div class="dk-t" id="dk-next">—</div></div><div class="dk-times"><span class="muted">urmează</span><b id="dk-nextdur"></b></div></div>
-      <div class="dk-vu" title="Nivelul de ieșire al postului (stânga / dreapta), în dBFS"><canvas id="dk-vu" data-vu="0"></canvas></div>
     </div>
-    <div class="grid g2" style="align-items:start">
+    <div class="adj-wrap">
+    <div class="grid g2" style="align-items:start;flex:1;min-width:0">
       <div class="grid">
         <div class="card" id="box-music"></div>
         <div class="card" id="box-jingles"></div>
@@ -91,6 +88,10 @@
         <div class="card" id="box-playlists"></div>
         <div class="card" id="box-schedule"></div>
       </div>
+    </div>
+    <aside class="adj-vu" title="Nivelul de ieșire al postului ales (stânga / dreapta), în dBFS – AutoDJ, relay sau live">
+      <div class="st-vu-lab">Ieșire</div><canvas id="adj-vu" data-vu="0"></canvas><div class="st-vu-lab" id="adj-vu-name" style="margin:4px 0 0"></div>
+    </aside>
     </div>
   </section>
 
@@ -228,7 +229,7 @@ async function loadDash() {
   const box = $("#dash-st");
   box.innerHTML = d.stations.map(st => {
     const L = st.live, A = st.autodj;
-    return `<div class="card st-card st-flex"><div class="st-main">
+    return `<div class="card st-card">
       <div class="card-head"><h2>${esc(st.name)}</h2>${modeBadge(st.mode)}</div>
       <div class="muted small">Acum se aude</div><div class="nowplaying">${esc(st.title)}</div>
       <div class="row" style="gap:18px;margin-top:8px">
@@ -237,6 +238,7 @@ async function loadDash() {
       </div>
       <div class="levels">
         <span>Studio</span><div class="meter"><div style="width:${L ? dbToPct(L.peak_db) : 0}%"></div></div><span class="mono">${L ? L.peak_db + " dB" : "—"}</span>
+        <span>Ieșire</span><div class="meter"><div style="width:${dbToPct(st.out_peak_db)}%"></div></div><span class="mono">${st.out_peak_db} dB</span>
       </div>
       <div class="meta">
         <div>Studio</div><div>${L ? `<span class="badge ok">conectat</span> ${esc(L.ip)} · ${esc(L.agent)} · ${esc(L.proto)}${L.bitrate ? " · " + esc(L.bitrate) + " kbps" : ""} · de ${fmtDur(Date.now() / 1000 - L.since)}${L.silent ? ' · <b style="color:var(--warning)">⚠ liniște</b>' : ""}${bufInfo(L)}` : '<span class="badge off">neconectat</span>'}</div>
@@ -252,10 +254,8 @@ async function loadDash() {
         <button class="btn sm" onclick="studioInfo(${st.id})">Date conectare studio</button>
         <a class="btn sm" href="/s/${esc(st.slug)}" target="_blank">Player public ↗</a>
         <a class="btn sm" href="/manager#${st.id}" target="_blank">Statistici ↗</a>
-      </div></div>
-      <div class="st-vu" title="Nivelul de ieșire stânga / dreapta (dBFS)"><div class="st-vu-lab">Ieșire</div><canvas data-vu="${st.id}"></canvas></div></div>`;
+      </div></div>`;
   }).join("") + d.stopped.map(s => `<div class="card"><div class="card-head"><h2>${esc(s.name)}</h2><span class="badge off">dezactivat</span></div><p class="muted">Postul este oprit. Îl activezi din tab-ul Posturi.</p></div>`).join("");
-  vuStart();
 }
 function bufInfo(L, bare) {
   if (L.buffer_ms === undefined) return "";
@@ -616,7 +616,8 @@ function deckUpdate(d) {
     DECK.file = null; DECK.peaks = null;
   }
   if (!DECK.timer) DECK.timer = setInterval(deckTick, 100);
-  $("#dk-vu").dataset.vu = adjId();
+  $("#adj-vu").dataset.vu = adjId();
+  $("#adj-vu-name").textContent = ($("#adj-st").selectedOptions[0] || {}).textContent || "";
   vuStart();
 }
 function deckTick() {
